@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#f5f8ff" />
+  <title>Skycast — Weather, thoughtfully</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #14243b;
+      --muted: #718096;
+      --blue: #3569e8;
+      --line: #e5ebf5;
+      --surface: #fff;
+      --wash: #f5f8ff;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; min-height: 100vh; color: var(--ink); background: var(--wash); }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { opacity: .55; cursor: wait; }
+    .hidden { display: none !important; }
+    .auth-shell { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, .8fr); background: var(--surface); }
+    .auth-story { display: flex; flex-direction: column; justify-content: space-between; padding: clamp(28px, 7vw, 88px); color: white; background: linear-gradient(145deg, #1f4eb7, #5e9cf6 70%, #a7d5ff); }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 750; letter-spacing: -.04em; }
+    .brand-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 13px; color: #2454b9; background: #fff; font-size: 21px; }
+    .story-copy { max-width: 530px; padding: 50px 0; }
+    .story-copy h1 { margin: 0 0 18px; font-size: clamp(38px, 6vw, 68px); line-height: 1.02; letter-spacing: -.06em; }
+    .story-copy p { max-width: 440px; color: #e8f2ff; font-size: 17px; line-height: 1.7; }
+    .story-note { color: #e8f2ff; font-size: 13px; }
+    .auth-panel { display: grid; place-items: center; padding: 28px; }
+    .auth-card { width: min(100%, 410px); }
+    .auth-card h2 { margin: 0 0 8px; font-size: 30px; letter-spacing: -.04em; }
+    .subtle { color: var(--muted); line-height: 1.55; }
+    .auth-tabs { display: flex; gap: 8px; margin: 26px 0 22px; padding: 4px; border-radius: 12px; background: #f0f4fb; }
+    .auth-tabs button { flex: 1; border: 0; border-radius: 9px; padding: 10px; color: var(--muted); background: transparent; font-weight: 650; }
+    .auth-tabs button.active { color: var(--ink); background: white; box-shadow: 0 2px 8px #182d4b12; }
+    .field { display: grid; gap: 7px; margin: 15px 0; }
+    .field label { font-size: 13px; font-weight: 650; }
+    .field input, .search-box input, .chat-input { width: 100%; border: 1px solid var(--line); border-radius: 11px; padding: 12px 13px; color: var(--ink); background: white; outline: none; }
+    input:focus, select:focus { border-color: #87a9f5; box-shadow: 0 0 0 3px #3569e81a; }
+    .primary, .secondary, .icon-button { border: 0; border-radius: 10px; padding: 11px 15px; font-weight: 650; }
+    .primary { color: white; background: var(--blue); }
+    .primary:hover { background: #2758cf; }
+    .secondary { color: #315ab4; background: #edf3ff; }
+    .auth-submit { width: 100%; margin-top: 8px; padding: 13px; }
+    .error, .notice { margin: 12px 0 0; font-size: 13px; line-height: 1.5; }
+    .error { color: #b42318; }
+    .notice { color: #4b6387; }
+    .app-shell { min-height: 100vh; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 17px max(22px, calc((100% - 1180px) / 2)); border-bottom: 1px solid var(--line); background: #ffffffed; }
+    .topbar .brand-mark { color: white; background: var(--blue); }
+    .account { display: flex; align-items: center; gap: 12px; }
+    .account-email { max-width: 220px; overflow: hidden; color: var(--muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 335px; gap: 22px; width: min(1180px, calc(100% - 40px)); margin: 28px auto 45px; align-items: start; }
+    .main-column { min-width: 0; }
+    .welcome { margin: 6px 0 20px; }
+    .welcome h1 { margin: 0 0 5px; font-size: clamp(26px, 4vw, 37px); letter-spacing: -.05em; }
+    .welcome p { margin: 0; color: var(--muted); }
+    .search-row { display: flex; gap: 9px; margin: 22px 0 14px; }
+    .search-box { display: flex; flex: 1; gap: 9px; }
+    .search-box input { min-width: 0; }
+    .location-button { white-space: nowrap; }
+    .status { min-height: 22px; margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+    .status.error { color: #b42318; }
+    .current-card, .panel, .weather-card { border: 1px solid var(--line); border-radius: 17px; background: var(--surface); box-shadow: 0 8px 28px #19355a08; }
+    .current-card { padding: 22px; background: linear-gradient(120deg, #fff, #f4f8ff); }
+    .current-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+    .place-label { margin: 0 0 5px; color: var(--muted); font-size: 13px; }
+    .current-card h2 { margin: 0; font-size: 24px; letter-spacing: -.04em; }
+    .current-temp { margin: 16px 0 4px; font-size: clamp(46px, 8vw, 68px); font-weight: 700; line-height: 1; letter-spacing: -.07em; }
+    .condition { color: #4e6079; font-size: 15px; }
+    .weather-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-top: 22px; }
+    .metric { padding: 12px; border-radius: 11px; background: #f4f7fc; }
+    .metric span { display: block; color: var(--muted); font-size: 11px; }
+    .metric strong { display: block; margin-top: 5px; font-size: 14px; }
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 24px 0 12px; }
+    .section-head h2 { margin: 0; font-size: 18px; letter-spacing: -.025em; }
+    .unit-select { border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; color: var(--ink); background: white; }
+    .forecast { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; }
+    .weather-card { padding: 14px; }
+    .weather-card time { color: var(--muted); font-size: 12px; }
+    .weather-card .weather-icon { margin: 13px 0; font-size: 24px; }
+    .weather-card .day-condition { min-height: 34px; color: #4e6079; font-size: 12px; }
+    .day-temps { display: flex; justify-content: space-between; margin-top: 10px; font-size: 14px; }
+    .day-temps span:last-child { color: var(--muted); }
+    .day-extra { margin-top: 11px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .day-advice { margin-top: 6px; color: #425574; font-size: 11px; line-height: 1.45; }
+    .side-column { display: grid; gap: 16px; }
+    .panel { padding: 18px; }
+    .panel h2 { margin: 0; font-size: 16px; letter-spacing: -.02em; }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 13px; }
+    .panel-heading button { border: 0; padding: 4px; color: var(--blue); background: transparent; font-size: 12px; font-weight: 650; }
+    .list { display: grid; gap: 7px; }
+    .list-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; border: 0; border-radius: 9px; padding: 9px 10px; text-align: left; color: var(--ink); background: #f6f8fc; }
+    .list-row:hover { background: #edf3ff; }
+    .favorite-open { flex: 1; min-width: 0; border: 0; border-radius: 9px; padding: 9px 10px; overflow: hidden; color: var(--ink); background: #f6f8fc; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+    .favorite-open:hover { background: #edf3ff; }
+    .list-row .remove { border: 0; padding: 0 2px; color: #8390a4; background: transparent; font-size: 17px; }
+    .empty { margin: 4px 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .assistant-panel { padding-bottom: 12px; }
+    .assistant-title { display: flex; align-items: center; gap: 9px; }
+    .assistant-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: #365fc2; background: #edf3ff; }
+    .assistant-title p { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+    .chat-log { display: grid; gap: 10px; max-height: 300px; overflow: auto; margin: 15px 0; }
+    .bubble { justify-self: start; max-width: 95%; border-radius: 12px 12px 12px 3px; padding: 10px 12px; color: #41516a; background: #f3f6fb; font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .bubble.user { justify-self: end; border-radius: 12px 12px 3px 12px; color: white; background: var(--blue); }
+    .chat-form { display: flex; gap: 7px; }
+    .chat-input { min-width: 0; padding: 10px; font-size: 13px; }
+    .chat-submit { padding: 9px 11px; }
+    .voice-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+    .icon-button { padding: 7px 9px; color: #425574; background: #f3f6fb; font-size: 12px; }
+    .voice-row button[aria-pressed="true"] { color: #fff; background: #d64c62; }
+    .footer { padding: 18px 20px 28px; color: var(--muted); text-align: center; font-size: 12px; }
+    @media (max-width: 850px) {
+      .layout { grid-template-columns: 1fr; }
+      .side-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .assistant-panel { grid-column: 1 / -1; }
+    }
+    @media (max-width: 600px) {
+      .auth-shell { grid-template-columns: 1fr; }
+      .auth-story { min-height: 245px; padding: 24px; }
+      .story-copy { padding: 35px 0 15px; }
+      .story-copy h1 { font-size: 38px; }
+      .story-copy p, .story-note { display: none; }
+      .auth-panel { align-items: start; padding: 32px 22px; }
+      .topbar { padding: 13px 18px; }
+      .layout { width: calc(100% - 28px); margin-top: 20px; }
+      .account-email { display: none; }
+      .search-row { flex-direction: column; }
+      .location-button { width: 100%; }
+      .weather-metrics { grid-template-columns: repeat(2, 1fr); }
+      .forecast { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .side-column { grid-template-columns: 1fr; }
+      .assistant-panel { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <section id="auth-view" class="auth-shell">
+    <div class="auth-story">
+      <div class="brand"><span class="brand-mark">☀</span> Skycast</div>
+      <div class="story-copy">
+        <h1>Your day,<br />in the forecast.</h1>
+        <p>Clear, personal weather insights for wherever life takes you. Save your places and ask your weather assistant.</p>
+      </div>
+      <div class="story-note">A little more prepared, every day.</div>
+    </div>
+    <div class="auth-panel">
+      <form id="auth-form" class="auth-card">
+        <h2 id="auth-heading">Welcome back</h2>
+        <p id="auth-copy" class="subtle">Sign in to see your personal weather dashboard.</p>
+        <div class="auth-tabs" role="tablist" aria-label="Account">
+          <button id="login-tab" class="active" type="button" role="tab" aria-selected="true">Sign in</button>
+          <button id="register-tab" type="button" role="tab" aria-selected="false">Create account</button>
+        </div>
+        <div class="field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="email" required maxlength="254" /></div>
+        <div class="field"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128" /></div>
+        <p id="password-hint" class="notice hidden">Use at least 8 characters. Your password is securely hashed and never stored as plain text.</p>
+        <button id="auth-submit" class="primary auth-submit" type="submit">Sign in</button>
+        <p id="auth-message" class="error hidden" role="alert"></p>
+      </form>
+    </div>
+  </section>
+
+  <div id="app-view" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">☀</span> Skycast</div>
+      <div class="account"><span id="account-email" class="account-email"></span><button id="logout-btn" class="secondary" type="button">Sign out</button></div>
+    </header>
+    <main class="layout">
+      <section class="main-column">
+        <div class="welcome"><h1>Weather, at a glance.</h1><p>Forecasts and useful guidance for your next move.</p></div>
+        <form id="search-form" class="search-row">
+          <div class="search-box"><input id="place-input" type="search" placeholder="Search a city (e.g. Tokyo)" aria-label="Search city" maxlength="120" required /><button class="primary" type="submit">Search</button></div>
+          <button id="loc-btn" class="secondary location-button" type="button">◎ Use my location</button>
+        </form>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+        <section id="weather-view" class="hidden" aria-live="polite">
+          <article class="current-card">
+            <div class="current-top">
+              <div><p class="place-label">CURRENT WEATHER</p><h2 id="current-place"></h2></div>
+              <button id="favorite-btn" class="secondary" type="button">☆ Save place</button>
+            </div>
+            <div id="current-temp" class="current-temp"></div>
+            <div id="current-condition" class="condition"></div>
+            <div class="weather-metrics">
+              <div class="metric"><span>Feels like</span><strong id="feels-like">—</strong></div>
+              <div class="metric"><span>Humidity</span><strong id="humidity">—</strong></div>
+              <div class="metric"><span>Wind</span><strong id="wind">—</strong></div>
+              <div class="metric"><span>UV index</span><strong id="current-uv">—</strong></div>
+            </div>
+          </article>
+          <div class="section-head"><h2>7-day forecast</h2><label class="subtle" for="unit-select">Units <select id="unit-select" class="unit-select"><option value="celsius">°C</option><option value="fahrenheit">°F</option></select></label></div>
+          <div id="forecast" class="forecast"></div>
+        </section>
+      </section>
+      <aside class="side-column">
+        <section class="panel">
+          <div class="panel-heading"><h2>Saved places</h2><span aria-hidden="true">☆</span></div>
+          <div id="favorites" class="list"><p class="empty">Save a city to find it here.</p></div>
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><h2>Recent searches</h2></div>
+          <div id="recent-searches" class="list"><p class="empty">Your recent cities will appear here.</p></div>
+        </section>
+        <section class="panel assistant-panel">
+          <div class="panel-heading">
+            <div class="assistant-title"><span class="assistant-icon">✦</span><div><h2>Weather assistant</h2><p>Ask about this forecast</p></div></div>
+          </div>
+          <div id="chat-log" class="chat-log" aria-live="polite"><div class="bubble">Hi! Ask me about today's conditions, the forecast, or what to wear.</div></div>
+          <form id="chat-form" class="chat-form"><input id="chat-input" class="chat-input" maxlength="500" placeholder="Ask a weather question..." aria-label="Ask a weather question" required /><button id="chat-submit" class="primary chat-submit" type="submit" aria-label="Send question">↑</button></form>
+          <div class="voice-row"><button id="voice-input" class="icon-button" type="button">🎙 Ask by voice</button><button id="voice-output" class="icon-button" type="button" aria-pressed="false">🔊 Voice replies</button></div>
+          <p id="voice-status" class="notice hidden" aria-live="polite"></p>
+        </section>
+      </aside>
+    </main>
+    <footer class="footer">Weather data by Open-Meteo · AI responses are informational. Check official alerts for safety decisions.</footer>
+  </div>
+  <script>
+    const $ = (selector) => document.querySelector(selector)
+    const state = { mode: 'login', profile: null, weather: null, voiceReplies: false, recognition: null }
+    const fileProtocolMessage = 'This page was opened directly as a file, so it cannot connect to the signup server. Install Node.js 20+, run `npm install` and `npm start` in the project folder, then open http://localhost:3000.'
+
+    if (window.location.protocol === 'file:') {
+      $('#auth-message').textContent = fileProtocolMessage
+      $('#auth-message').classList.remove('hidden')
+    }
+
+    function setStatus(message, isError = false) {
+      const status = $('#status')
+      status.textContent = message
+      status.classList.toggle('error', isError)
+    }
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        credentials: 'same-origin'
+      })
+      const body = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`)
+      return body
+    }
+
+    function setAuthMode(mode) {
+      state.mode = mode
+      const registering = mode === 'register'
+      $('#auth-heading').textContent = registering ? 'Create your account' : 'Welcome back'
+      $('#auth-copy').textContent = registering ? 'Save places and make your weather personal.' : 'Sign in to see your personal weather dashboard.'
+      $('#auth-submit').textContent = registering ? 'Create account' : 'Sign in'
+      $('#auth-password').autocomplete = registering ? 'new-password' : 'current-password'
+      $('#password-hint').classList.toggle('hidden', !registering)
+      $('#login-tab').classList.toggle('active', !registering)
+      $('#register-tab').classList.toggle('active', registering)
+      $('#login-tab').setAttribute('aria-selected', String(!registering))
+      $('#register-tab').setAttribute('aria-selected', String(registering))
+      if (window.location.protocol !== 'file:') $('#auth-message').classList.add('hidden')
+    }
+
+    $('#login-tab').addEventListener('click', () => setAuthMode('login'))
+    $('#register-tab').addEventListener('click', () => setAuthMode('register'))
+
+    $('#auth-form').addEventListener('submit', async (event) => {
+      event.preventDefault()
+      const button = $('#auth-submit')
+      const message = $('#auth-message')
+      button.disabled = true
+      message.classList.add('hidden')
+      try {
+        if (window.location.protocol === 'file:') throw new Error(fileProtocolMessage)
+        const profile = await api(`/api/auth/${state.mode}`, {
+          method: 'POST',
+          body: JSON.stringify({ email: $('#auth-email').value.trim(), password: $('#auth-password').value })
+        })
+        $('#auth-password').value = ''
+        await openDashboard(profile)
+      } catch (error) {
+        message.textContent = error.message
+        message.classList.remove('hidden')
+      } finally {
+        button.disabled = false
+      }
+    })
+
+    async function openDashboard(profile) {
+      state.profile = profile
+      $('#auth-view').classList.add('hidden')
+      $('#app-view').classList.remove('hidden')
+      $('#account-email').textContent = profile.email
+      $('#unit-select').value = profile.preferences.unit
+      renderLists(profile)
+      const initialLocation = profile.recentSearches[0]
+        ? { place: profile.recentSearches[0] }
+        : profile.favorites[0]
+          ? { lat: profile.favorites[0].lat, lon: profile.favorites[0].lon, place: profile.favorites[0].place }
+          : { place: 'Delhi' }
+      await loadWeather(initialLocation, false)
+    }
+
+    function renderLists(profile = state.profile) {
+      const favoriteHost = $('#favorites')
+      favoriteHost.replaceChildren()
+      if (!profile.favorites.length) favoriteHost.innerHTML = '<p class="empty">Save a city to find it here.</p>'
+      profile.favorites.forEach((favorite) => {
+        const row = document.createElement('div')
+        row.className = 'list-row'
+        const open = document.createElement('button')
+        open.className = 'favorite-open'
+        open.type = 'button'
+        open.textContent = favorite.place
+        open.addEventListener('click', () => loadWeather({ lat: favorite.lat, lon: favorite.lon, place: favorite.place }))
+        const remove = document.createElement('button')
+        remove.className = 'remove'
+        remove.type = 'button'
+        remove.setAttribute('aria-label', `Remove ${favorite.place}`)
+        remove.textContent = '×'
+        remove.addEventListener('click', () => removeFavorite(favorite.id))
+        row.replaceChildren(open, remove)
+        favoriteHost.append(row)
+      })
+      const recentHost = $('#recent-searches')
+      recentHost.replaceChildren()
+      if (!profile.recentSearches.length) recentHost.innerHTML = '<p class="empty">Your recent cities will appear here.</p>'
+      profile.recentSearches.forEach((place) => {
+        const button = document.createElement('button')
+        button.className = 'list-row'
+        button.type = 'button'
+        button.textContent = place
+        button.addEventListener('click', () => loadWeather({ place }))
+        recentHost.append(button)
+      })
+    }
+
+    async function refreshProfile() {
+      state.profile = await api('/api/me')
+      renderLists()
+    }
+
+    async function loadWeather(query, showStatus = true) {
+      if (showStatus) setStatus('Finding your forecast…')
+      try {
+        const result = await api('/api/weather', { method: 'POST', body: JSON.stringify(query) })
+        state.weather = result
+        $('#weather-view').classList.remove('hidden')
+        renderWeather(result)
+        await refreshProfile()
+        setStatus(`Updated just now · ${result.timezone.replaceAll('_', ' ')}`)
+      } catch (error) {
+        setStatus(error.message, true)
+      }
+    }
+
+    function toDisplayTemperature(value) {
+      if (value === null || value === undefined) return '—'
+      const converted = state.profile.preferences.unit === 'fahrenheit' ? value * 9 / 5 + 32 : value
+      return `${Math.round(converted)}°`
+    }
+
+    function weatherDescription(code) {
+      const descriptions = {
+        0: ['Clear sky', '☀'], 1: ['Mainly clear', '🌤'], 2: ['Partly cloudy', '⛅'], 3: ['Overcast', '☁'],
+        45: ['Fog', '🌫'], 48: ['Rime fog', '🌫'], 51: ['Light drizzle', '🌦'], 53: ['Drizzle', '🌦'],
+        55: ['Dense drizzle', '🌧'], 61: ['Light rain', '🌧'], 63: ['Rain', '🌧'], 65: ['Heavy rain', '🌧'],
+        71: ['Light snow', '🌨'], 73: ['Snow', '🌨'], 75: ['Heavy snow', '❄'], 77: ['Snow grains', '❄'],
+        80: ['Rain showers', '🌦'], 81: ['Showers', '🌧'], 82: ['Heavy showers', '🌧'],
+        85: ['Snow showers', '🌨'], 86: ['Heavy snow showers', '🌨'], 95: ['Thunderstorm', '⛈'],
+        96: ['Thunderstorm with hail', '⛈'], 99: ['Thunderstorm with heavy hail', '⛈']
+      }
+      return descriptions[code] || ['Unspecified', '🌡']
+    }
+
+    function renderWeather(weather) {
+      $('#current-place').textContent = weather.place
+      $('#current-temp').textContent = toDisplayTemperature(weather.current.temperature_2m)
+      $('#current-condition').textContent = weatherDescription(weather.current.weather_code)[0]
+      $('#feels-like').textContent = toDisplayTemperature(weather.current.apparent_temperature)
+      $('#humidity').textContent = `${weather.current.relative_humidity_2m}%`
+      $('#wind').textContent = `${Math.round(weather.current.wind_speed_10m)} km/h`
+      $('#current-uv').textContent = weather.current.uv_index ?? '—'
+      const favorite = state.profile.favorites.some((item) => item.place.toLowerCase() === weather.place.toLowerCase())
+      $('#favorite-btn').textContent = favorite ? '✓ Saved' : '☆ Save place'
+      $('#favorite-btn').disabled = favorite
+      const host = $('#forecast')
+      host.replaceChildren()
+      weather.daily.time.forEach((date, index) => {
+        const card = document.createElement('article')
+        card.className = 'weather-card'
+        const description = weatherDescription(weather.daily.weather_code[index])
+        const day = new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+        const time = document.createElement('time')
+        time.dateTime = date
+        time.textContent = index === 0 ? 'Today' : day
+        const icon = document.createElement('div')
+        icon.className = 'weather-icon'
+        icon.textContent = description[1]
+        const condition = document.createElement('div')
+        condition.className = 'day-condition'
+        condition.textContent = description[0]
+        const temps = document.createElement('div')
+        temps.className = 'day-temps'
+        const high = document.createElement('strong')
+        high.textContent = toDisplayTemperature(weather.daily.temperature_2m_max[index])
+        const low = document.createElement('span')
+        low.textContent = toDisplayTemperature(weather.daily.temperature_2m_min[index])
+        temps.append(high, low)
+        const extra = document.createElement('div')
+        extra.className = 'day-extra'
+        const uv = weather.daily.uv_index_max[index]
+        const rain = weather.daily.precipitation_sum[index]
+        const pm25 = averagePm25ForDate(weather.air?.hourly, date)
+        const aqi = pm25 === null ? 'AQI n/a' : `AQI ${pm25ToAqi(pm25).category}`
+        extra.textContent = `UV ${uv ?? '—'} · Rain ${rain ?? 0} mm · ${aqi}`
+        const advice = document.createElement('div')
+        advice.className = 'day-advice'
+        advice.textContent = dailyAdvice({
+          min: weather.daily.temperature_2m_min[index],
+          max: weather.daily.temperature_2m_max[index],
+          uv,
+          rain,
+          pm25
+        })
+        card.append(time, icon, condition, temps, extra, advice)
+        host.append(card)
+      })
+    }
+
+    function averagePm25ForDate(hourly, date) {
+      if (!hourly?.time || !hourly.pm2_5) return null
+      const values = hourly.time.reduce((matches, time, index) => {
+        const value = hourly.pm2_5[index]
+        if (time.startsWith(date) && Number.isFinite(value)) matches.push(value)
+        return matches
+      }, [])
+      return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null
+    }
+
+    function pm25ToAqi(pm25) {
+      const concentration = Math.min(500.4, Math.max(0, Math.floor(pm25 * 10) / 10))
+      const ranges = [
+        [0, 12, 0, 50, 'Good'],
+        [12.1, 35.4, 51, 100, 'Moderate'],
+        [35.5, 55.4, 101, 150, 'Unhealthy for sensitive groups'],
+        [55.5, 150.4, 151, 200, 'Unhealthy'],
+        [150.5, 250.4, 201, 300, 'Very unhealthy'],
+        [250.5, 500.4, 301, 500, 'Hazardous']
+      ]
+      const range = ranges.find(([low, high]) => concentration >= low && concentration <= high) || ranges[ranges.length - 1]
+      const index = Math.round((range[3] - range[2]) / (range[1] - range[0]) * (concentration - range[0]) + range[2])
+      return { index, category: range[4] }
+    }
+
+    function dailyAdvice({ min, max, uv, rain, pm25 }) {
+      const advice = []
+      if ((min + max) / 2 >= 30) advice.push('Stay hydrated.')
+      else if ((min + max) / 2 < 10) advice.push('Dress warmly.')
+      if (rain > 0.5) advice.push('Bring rain protection.')
+      if (uv >= 6) advice.push('Use sun protection.')
+      if (pm25 !== null && pm25ToAqi(pm25).index > 100) advice.push('Limit strenuous outdoor activity.')
+      return advice.length ? advice.join(' ') : 'Good conditions for outdoor plans.'
+    }
+
+    $('#search-form').addEventListener('submit', (event) => {
+      event.preventDefault()
+      const place = $('#place-input').value.trim()
+      if (place) loadWeather({ place })
+    })
+
+    $('#loc-btn').addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        setStatus('Location is not supported by this browser. Search for a city instead.', true)
+        return
+      }
+      setStatus('Waiting for location permission…')
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => loadWeather({ lat: coords.latitude, lon: coords.longitude, place: 'Current location' }),
+        (error) => setStatus(error.code === error.PERMISSION_DENIED ? 'Location permission was denied. Search for a city instead.' : 'Could not determine your location. Try searching for a city.', true),
+        { timeout: 10000, maximumAge: 300000 }
+      )
+    })
+
+    $('#favorite-btn').addEventListener('click', async () => {
+      if (!state.weather) return
+      try {
+        await api('/api/favorites', {
+          method: 'POST',
+          body: JSON.stringify({ place: state.weather.place, lat: state.weather.coordinates.lat, lon: state.weather.coordinates.lon })
+        })
+        await refreshProfile()
+        renderWeather(state.weather)
+      } catch (error) {
+        setStatus(error.message, true)
+      }
+    })
+
+    async function removeFavorite(id) {
+      try {
+        await api(`/api/favorites/${encodeURIComponent(id)}`, { method: 'DELETE' })
+        await refreshProfile()
+        if (state.weather) renderWeather(state.weather)
+      } catch (error) {
+        setStatus(error.message, true)
+      }
+    }
+
+    $('#unit-select').addEventListener('change', async (event) => {
+      try {
+        state.profile = await api('/api/preferences', {
+          method: 'PATCH',
+          body: JSON.stringify({ unit: event.target.value })
+        })
+        if (state.weather) renderWeather(state.weather)
+      } catch (error) {
+        event.target.value = state.profile.preferences.unit
+        setStatus(error.message, true)
+      }
+    })
+
+    function addBubble(text, type = '') {
+      const bubble = document.createElement('div')
+      bubble.className = `bubble ${type}`.trim()
+      bubble.textContent = text
+      $('#chat-log').append(bubble)
+      $('#chat-log').scrollTop = $('#chat-log').scrollHeight
+      return bubble
+    }
+
+    $('#chat-form').addEventListener('submit', async (event) => {
+      event.preventDefault()
+      const input = $('#chat-input')
+      const question = input.value.trim()
+      if (!question) return
+      addBubble(question, 'user')
+      input.value = ''
+      $('#chat-submit').disabled = true
+      const pending = addBubble('Thinking…')
+      try {
+        const { answer } = await api('/api/chat', { method: 'POST', body: JSON.stringify({ question }) })
+        pending.textContent = answer
+        if (state.voiceReplies) speak(answer)
+      } catch (error) {
+        pending.textContent = error.message
+        pending.classList.add('error')
+      } finally {
+        $('#chat-submit').disabled = false
+        input.focus()
+      }
+    })
+
+    function setVoiceStatus(message) {
+      const status = $('#voice-status')
+      status.textContent = message
+      status.classList.toggle('hidden', !message)
+    }
+
+    $('#voice-input').addEventListener('click', () => {
+      const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
+      if (!Recognition) {
+        setVoiceStatus('Voice input is not supported in this browser. You can type your question instead.')
+        return
+      }
+      if (!state.recognition) {
+        state.recognition = new Recognition()
+        state.recognition.lang = navigator.language || 'en-US'
+        state.recognition.interimResults = false
+        state.recognition.onresult = (event) => {
+          $('#chat-input').value = event.results[0][0].transcript
+          $('#chat-form').requestSubmit()
+          setVoiceStatus('')
+        }
+        state.recognition.onerror = (event) => setVoiceStatus(`Voice input error: ${event.error}. You can type your question instead.`)
+        state.recognition.onend = () => $('#voice-input').setAttribute('aria-pressed', 'false')
+      }
+      setVoiceStatus('Listening…')
+      $('#voice-input').setAttribute('aria-pressed', 'true')
+      state.recognition.start()
+    })
+
+    function speak(text) {
+      if (!('speechSynthesis' in window)) {
+        setVoiceStatus('Voice replies are not supported in this browser.')
+        return
+      }
+      window.speechSynthesis.cancel()
+      window.speechSynthesis.speak(new SpeechSynthesisUtterance(text))
+    }
+
+    $('#voice-output').addEventListener('click', (event) => {
+      state.voiceReplies = !state.voiceReplies
+      event.currentTarget.setAttribute('aria-pressed', String(state.voiceReplies))
+      event.currentTarget.textContent = state.voiceReplies ? '🔊 Voice replies on' : '🔊 Voice replies'
+      setVoiceStatus(state.voiceReplies && !('speechSynthesis' in window) ? 'Voice replies are not supported in this browser.' : '')
+    })
+
+    $('#logout-btn').addEventListener('click', async (event) => {
+      const button = event.currentTarget
+      button.disabled = true
+      try {
+        await api('/api/auth/logout', { method: 'POST', body: '{}' })
+        state.profile = null
+        state.weather = null
+        $('#app-view').classList.add('hidden')
+        $('#auth-view').classList.remove('hidden')
+      } catch (error) {
+        setStatus(`Could not sign out: ${error.message}`, true)
+      } finally {
+        button.disabled = false
+      }
+    })
+
+    if (window.location.protocol !== 'file:') {
+      api('/api/me')
+        .then(openDashboard)
+        .catch((error) => {
+          if (error.message !== 'Not authenticated') setAuthMode('login')
+        })
+    }
+  </script>
+</body>
+</html>
