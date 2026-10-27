@@ -84,6 +84,26 @@
     .weather-card time { color: var(--muted); font-size: 12px; }
     .weather-card .weather-icon { margin: 13px 0; font-size: 24px; }
     .weather-card .day-condition { min-height: 34px; color: #4e6079; font-size: 12px; }
+    .alerts-panel { margin-top: 18px; }
+    .alert-list { display: grid; gap: 9px; }
+    .alert-item { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+    .alert-item strong { display: block; margin-bottom: 3px; font-size: 13px; }
+    .alert-item p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .alert-icon { flex: 0 0 auto; font-size: 18px; }
+    .alert-item.warning { border-color: #f0c36a; background: #fffaf0; }
+    .alert-item.danger { border-color: #ef9b9b; background: #fff5f5; }
+    .alert-item.info { background: #f7faff; }
+    .alert-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .alert-links a { color: #365fc2; font-size: 12px; }
+    .farm-advice { margin-top: 18px; }
+    .farm-advice-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-bottom: 12px; }
+    .farm-stat { padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+    .farm-stat span { display: block; color: var(--muted); font-size: 11px; }
+    .farm-stat strong { display: block; margin-top: 4px; font-size: 16px; }
+    .farm-guidance { margin: 0; color: #43546b; font-size: 13px; line-height: 1.5; }
+    .activity-list { display: grid; gap: 8px; margin: 0; padding-left: 19px; color: #43546b; font-size: 13px; line-height: 1.5; }
+    .activity-list li::marker { color: #4d7bd7; }
+    @media (max-width: 640px) { .farm-advice-grid { grid-template-columns: 1fr; } }
     .day-temps { display: flex; justify-content: space-between; margin-top: 10px; font-size: 14px; }
     .day-temps span:last-child { color: var(--muted); }
     .day-extra { margin-top: 11px; color: var(--muted); font-size: 11px; line-height: 1.6; }
@@ -168,7 +188,7 @@
   <div id="app-view" class="app-shell hidden">
     <header class="topbar">
       <div class="brand"><span class="brand-mark">☀</span> Skycast</div>
-      <div class="account"><span id="account-email" class="account-email"></span><button id="logout-btn" class="secondary" type="button">Sign out</button></div>
+      <div class="account"><a class="secondary" href="/farm.html">Farm advice</a><span id="account-email" class="account-email"></span><button id="logout-btn" class="secondary" type="button">Sign out</button></div>
     </header>
     <main class="layout">
       <section class="main-column">
@@ -195,6 +215,27 @@
           </article>
           <div class="section-head"><h2>7-day forecast</h2><label class="subtle" for="unit-select">Units <select id="unit-select" class="unit-select"><option value="celsius">°C</option><option value="fahrenheit">°F</option></select></label></div>
           <div id="forecast" class="forecast"></div>
+          <section class="panel alerts-panel">
+            <div class="panel-heading"><h2>Safety alerts</h2><span aria-hidden="true">⚠</span></div>
+            <div id="alert-list" class="alert-list"></div>
+            <div class="alert-links">
+              <a href="https://mausam.imd.gov.in/" target="_blank" rel="noopener">IMD weather warnings</a>
+              <a href="https://riseq.seismo.gov.in/" target="_blank" rel="noopener">NCS earthquakes</a>
+              <a href="https://tsunami.incois.gov.in/" target="_blank" rel="noopener">INCOIS tsunami status</a>
+            </div>
+            <p class="notice">These notices are informational. Follow official instructions during an emergency.</p>
+          </section>
+          <section class="panel farm-advice">
+            <div class="panel-heading"><h2>Farm advice</h2><span aria-hidden="true">🌱</span></div>
+            <div id="farm-advice-grid" class="farm-advice-grid"></div>
+            <p id="farm-guidance" class="farm-guidance"></p>
+            <p class="notice">Weather-based guidance only. Consider crop, soil, growth stage, and local agricultural advice before irrigating.</p>
+          </section>
+          <section class="panel farm-advice">
+            <div class="panel-heading"><h2>Activity suggestions</h2><span aria-hidden="true">🏃</span></div>
+            <ul id="activity-list" class="activity-list"></ul>
+            <p class="notice">Adjust activity to your health and fitness level. Avoid outdoor activity during lightning or official severe-weather warnings.</p>
+          </section>
         </section>
       </section>
       <aside class="side-column">
@@ -381,6 +422,9 @@
       $('#humidity').textContent = `${weather.current.relative_humidity_2m}%`
       $('#wind').textContent = `${Math.round(weather.current.wind_speed_10m)} km/h`
       $('#current-uv').textContent = weather.current.uv_index ?? '—'
+      renderAlerts(weather)
+      renderFarmAdvice(weather)
+      renderActivitySuggestions(weather)
       const favorite = state.profile.favorites.some((item) => item.place.toLowerCase() === weather.place.toLowerCase())
       $('#favorite-btn').textContent = favorite ? '✓ Saved' : '☆ Save place'
       $('#favorite-btn').disabled = favorite
@@ -425,6 +469,121 @@
         })
         card.append(time, icon, condition, temps, extra, advice)
         host.append(card)
+      })
+    }
+
+    function renderAlerts(weather) {
+      const alerts = []
+      const currentCode = Number(weather.current.weather_code)
+      const wind = Number(weather.current.wind_speed_10m)
+      const todayRain = Number(weather.daily.precipitation_sum?.[0] || 0)
+      const nextThreeDayRain = weather.daily.precipitation_sum
+        .slice(0, 3)
+        .reduce((sum, value) => sum + Number(value || 0), 0)
+
+      if ([95, 96, 99].includes(currentCode)) {
+        alerts.push({ level: 'danger', icon: '⛈', title: 'Thunderstorm conditions', text: 'Lightning or hail may be possible. Stay indoors and follow IMD warnings.' })
+      } else if (wind >= 50) {
+        alerts.push({ level: 'warning', icon: '🌬', title: 'Strong wind conditions', text: `Forecast wind is ${Math.round(wind)} km/h. Secure loose objects and check local warnings.` })
+      }
+      if (todayRain >= 50 || nextThreeDayRain >= 100) {
+        alerts.push({ level: 'danger', icon: '🌧', title: 'Heavy rain signal', text: `The forecast shows ${Math.round(todayRain)} mm today and ${Math.round(nextThreeDayRain)} mm over the next three days. Prepare for waterlogging and travel disruption.` })
+      } else if (todayRain >= 20 || nextThreeDayRain >= 50) {
+        alerts.push({ level: 'warning', icon: '☔', title: 'Rain expected', text: `The forecast shows ${Math.round(todayRain)} mm today. Carry rain protection and check IMD updates before travelling.` })
+      }
+      if (!alerts.length) alerts.push({ level: 'info', icon: '✓', title: 'No immediate rain or storm signal', text: 'No strong rain or storm signal was detected in this forecast. Continue checking official warnings.' })
+
+      const host = $('#alert-list')
+      host.replaceChildren()
+      alerts.forEach(({ level, icon, title, text }) => {
+        const item = document.createElement('article')
+        item.className = `alert-item ${level}`
+        const iconHost = document.createElement('span')
+        iconHost.className = 'alert-icon'
+        iconHost.textContent = icon
+        const content = document.createElement('div')
+        const heading = document.createElement('strong')
+        heading.textContent = title
+        const description = document.createElement('p')
+        description.textContent = text
+        content.append(heading, description)
+        item.append(iconHost, content)
+        host.append(item)
+      })
+    }
+
+    function renderFarmAdvice(weather) {
+      const todayRain = Number(weather.daily.precipitation_sum?.[0] || 0)
+      const nextThreeDayRain = weather.daily.precipitation_sum
+        .slice(0, 3)
+        .reduce((sum, value) => sum + Number(value || 0), 0)
+      const temperature = Number(weather.current.temperature_2m)
+      const wind = Number(weather.current.wind_speed_10m)
+      const stats = [
+        ['Rain today', `${Math.round(todayRain)} mm`],
+        ['Rain in 3 days', `${Math.round(nextThreeDayRain)} mm`],
+        ['Current wind', `${Math.round(wind)} km/h`]
+      ]
+      const grid = $('#farm-advice-grid')
+      grid.replaceChildren()
+      stats.forEach(([label, value]) => {
+        const card = document.createElement('div')
+        card.className = 'farm-stat'
+        const name = document.createElement('span')
+        name.textContent = label
+        const reading = document.createElement('strong')
+        reading.textContent = value
+        card.append(name, reading)
+        grid.append(card)
+      })
+
+      let guidance
+      if (todayRain >= 10 || nextThreeDayRain >= 25) {
+        guidance = 'Delay routine irrigation if the soil is already moist. Check field drainage after rain and avoid waterlogging.'
+      } else if (todayRain >= 3 || nextThreeDayRain >= 10) {
+        guidance = 'Rain is possible soon. Inspect soil moisture before irrigating; a lighter irrigation cycle may be enough.'
+      } else if (temperature >= 32) {
+        guidance = 'Hot and relatively dry conditions are expected. Check the root zone and consider early-morning or evening irrigation.'
+      } else {
+        guidance = 'No strong rain signal is visible. Check soil moisture before irrigating and prefer early morning or evening application.'
+      }
+      if (wind >= 25) guidance += ' Wind is elevated, so avoid overhead sprinklers where possible to reduce drift and evaporation.'
+      $('#farm-guidance').textContent = guidance
+    }
+
+    function renderActivitySuggestions(weather) {
+      const suggestions = []
+      const code = Number(weather.current.weather_code)
+      const temperature = Number(weather.current.temperature_2m)
+      const wind = Number(weather.current.wind_speed_10m)
+      const uv = Number(weather.current.uv_index || 0)
+      const rain = Number(weather.daily.precipitation_sum?.[0] || 0)
+      const storm = [95, 96, 99].includes(code)
+
+      if (storm || wind >= 35) {
+        suggestions.push('Indoor mobility, stretching, yoga, or a light strength session.')
+        suggestions.push('Avoid open areas, trees, and outdoor sports until conditions improve.')
+      } else if (rain >= 5) {
+        suggestions.push('Indoor walking, stretching, yoga, or a home workout.')
+        suggestions.push('If going outside, choose a short walk only when there is no lightning and surfaces are safe.')
+      } else if (temperature >= 32) {
+        suggestions.push('Try an early-morning or evening walk, cycling, or light jogging.')
+        suggestions.push('Choose a shaded route, drink water, and take breaks in the heat.')
+      } else if (temperature <= 12) {
+        suggestions.push('Indoor cardio, stretching, or a warm-up followed by a short walk.')
+        suggestions.push('Wear warm layers and avoid prolonged exposure if you feel chilled.')
+      } else {
+        suggestions.push('Good conditions for walking, cycling, jogging, badminton, or outdoor games.')
+        suggestions.push('Start gradually and take water, especially for longer activities.')
+      }
+      if (uv >= 6 && !storm) suggestions.push('UV is high: prefer shade and use sun protection during daytime activity.')
+
+      const list = $('#activity-list')
+      list.replaceChildren()
+      suggestions.forEach((suggestion) => {
+        const item = document.createElement('li')
+        item.textContent = suggestion
+        list.append(item)
       })
     }
 

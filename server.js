@@ -12,6 +12,8 @@ const databasePath = path.resolve(process.env.DATABASE_PATH || './data/skycast.s
 const scrypt = promisify(crypto.scrypt)
 const sessionDurationMs = 14 * 24 * 60 * 60 * 1000
 const openMeteoBase = 'https://api.open-meteo.com/v1/forecast'
+const aiApiKey = process.env.OPENROUTER_API_KEY || process.env.OPENAI_API_KEY
+const aiBaseUrl = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1'
 const openAiModel = process.env.OPENAI_MODEL || 'gpt-4o-mini'
 
 require('node:fs').mkdirSync(path.dirname(databasePath), { recursive: true })
@@ -381,16 +383,16 @@ app.post('/api/chat', requireUser, asyncRoute(async (req, res) => {
   if (isRateLimitedChat(req.user.id)) throw apiError(429, 'Please wait a moment before asking another question.')
   const question = typeof req.body.question === 'string' ? req.body.question.trim() : ''
   if (!question || question.length > 500) throw apiError(400, 'Ask a question of up to 500 characters.')
-  if (!process.env.OPENAI_API_KEY) throw apiError(503, 'The AI assistant is not configured yet. Add OPENAI_API_KEY to your local .env file.')
+  if (!aiApiKey) throw apiError(503, 'The AI assistant is not configured yet. Add an AI API key to your local .env file.')
   const savedForecast = db.prepare('SELECT forecast_json FROM latest_forecasts WHERE user_id = ?').get(req.user.id)
   if (!savedForecast) throw apiError(400, 'Search for a city first so the assistant can use its weather forecast.')
   const forecast = JSON.parse(savedForecast.forecast_json)
   let response
   try {
-    response = await fetch('https://api.openai.com/v1/chat/completions', {
+    response = await fetch(`${aiBaseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+        Authorization: `Bearer ${aiApiKey}`,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
@@ -415,19 +417,35 @@ app.post('/api/chat', requireUser, asyncRoute(async (req, res) => {
   }
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
-      console.error(`OpenAI rejected the configured credential (HTTP ${response.status}).`)
+      console.error(`AI provider rejected the configured credential (HTTP ${response.status}).`)
       throw apiError(502, 'The AI assistant is unavailable because its server credential needs attention.')
     }
-    console.error(`OpenAI returned HTTP ${response.status}.`)
+    console.error(`AI provider returned HTTP ${response.status}.`)
     throw apiError(502, 'The AI assistant could not answer right now. Please try again.')
   }
   const data = await response.json()
-  const answer = data.choices?.[0]?.message?.content?.trim()
-  if (!answer) throw apiError(502, 'The AI assistant returned an empty response. Please try again.')
+  const choice = data.choices?.[0]
+  const rawContent = choice?.message?.content ?? choice?.text
+  const answer = typeof rawContent === 'string'
+    ? rawContent.trim()
+    : Array.isArray(rawContent)
+      ? rawContent.map((part) => typeof part === 'string' ? part : part?.text || '').join('').trim()
+      : ''
+  if (!answer) {
+    console.error('AI provider returned no text content.', {
+      provider: aiBaseUrl,
+      model: openAiModel,
+      responseId: data.id,
+      finishReason: choice?.finish_reason,
+      responseError: data.error?.code || data.error?.type
+    })
+    throw apiError(502, 'The AI assistant returned an empty response. Please try again.')
+  }
   res.json({ answer })
 }))
 
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'skycast.html')))
+app.get('/farm.html', (req, res) => res.sendFile(path.join(__dirname, 'farm.html')))
 app.use('/api', (req, res) => res.status(404).json({ error: 'API endpoint not found.' }))
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error)
@@ -445,5 +463,5 @@ sessionCleanup.unref()
 
 app.listen(port, () => {
   console.log(`Skycast is running at http://localhost:${port}`)
-  if (!process.env.OPENAI_API_KEY) console.warn('OPENAI_API_KEY is not set; the weather assistant will be unavailable.')
+  if (!aiApiKey) console.warn('No AI API key is set; the weather assistant will be unavailable.')
 })

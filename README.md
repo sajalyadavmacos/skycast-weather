@@ -15,11 +15,17 @@ npm install
 cp .env.example .env
 ```
 
-Add your OpenAI API key to `.env` to enable the assistant:
+Add an OpenAI or OpenRouter API key to `.env` to enable the assistant. For OpenRouter, use an OpenAI-compatible endpoint and a model available in your OpenRouter account:
 
 ```dotenv
 OPENAI_API_KEY=your_key_here
+# Or:
+OPENROUTER_API_KEY=your_openrouter_key_here
+OPENAI_BASE_URL=https://openrouter.ai/api/v1
+OPENAI_MODEL=openrouter/free
 ```
+
+If both keys are present, the OpenRouter key is used. Keep `.env` private and never commit API keys.
 
 Then start the server and open the printed local URL:
 
