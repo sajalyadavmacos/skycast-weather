@@ -282,10 +282,18 @@ async function fetchJson(url, serviceName) {
   let response
   try {
     response = await fetch(url, { signal: AbortSignal.timeout(12000) })
-  } catch {
+  } catch (error) {
+    console.error(`${serviceName} request failed`, {
+      host: new URL(url).host,
+      code: error?.cause?.code || error?.code,
+      message: error?.cause?.message || error?.message
+    })
     throw apiError(502, `${serviceName} is temporarily unavailable. Please try again.`)
   }
-  if (!response.ok) throw apiError(502, `${serviceName} returned an error. Please try again.`)
+  if (!response.ok) {
+    console.error(`${serviceName} returned HTTP ${response.status}`, { host: new URL(url).host })
+    throw apiError(502, `${serviceName} returned an error. Please try again.`)
+  }
   return response.json()
 }
 
@@ -461,7 +469,7 @@ const sessionCleanup = setInterval(() => {
 }, 60 * 60 * 1000)
 sessionCleanup.unref()
 
-app.listen(port, () => {
+app.listen(port, '0.0.0.0', () => {
   console.log(`Skycast is running at http://localhost:${port}`)
   if (!aiApiKey) console.warn('No AI API key is set; the weather assistant will be unavailable.')
 })
