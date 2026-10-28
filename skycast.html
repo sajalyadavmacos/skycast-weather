@@ -108,6 +108,30 @@
     .day-temps span:last-child { color: var(--muted); }
     .day-extra { margin-top: 11px; color: var(--muted); font-size: 11px; line-height: 1.6; }
     .day-advice { margin-top: 6px; color: #425574; font-size: 11px; line-height: 1.45; }
+    .charts-panel { margin-top: 18px; }
+    .chart-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 12px; }
+    .chart-card { min-width: 0; border: 1px solid var(--line); border-radius: 13px; padding: 13px; background: #fbfcff; }
+    .chart-card.temperature-chart { grid-row: span 2; }
+    .chart-title { margin: 0 0 9px; font-size: 13px; }
+    .chart-legend { display: flex; gap: 12px; margin: -3px 0 7px; color: var(--muted); font-size: 11px; }
+    .legend-dot { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: #3569e8; }
+    .legend-dot.low { background: #8db8f5; }
+    .chart-svg { display: block; width: 100%; height: 190px; overflow: visible; }
+    .small-chart .chart-svg { height: 124px; }
+    .chart-gridline { stroke: #e5ebf5; stroke-width: 1; }
+    .chart-axis-label, .chart-value-label { fill: #718096; font-size: 10px; }
+    .chart-value-label { fill: #425574; font-weight: 650; }
+    .chart-line-high { fill: none; stroke: #3569e8; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .chart-line-low { fill: none; stroke: #8db8f5; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .chart-point-high { fill: #3569e8; }
+    .chart-point-low { fill: #8db8f5; }
+    .rain-bar { fill: #69a7e8; }
+    .uv-bar { fill: #f3b44d; }
+    .map-panel { margin-top: 18px; }
+    .map-frame { display: block; width: 100%; height: 310px; border: 0; border-radius: 12px; background: #eef3f8; }
+    .map-credit { margin: 8px 0 0; color: var(--muted); font-size: 11px; }
+    .map-credit a { color: #365fc2; }
+    @media (max-width: 640px) { .chart-grid { grid-template-columns: 1fr; } .chart-card.temperature-chart { grid-row: auto; } }
     .side-column { display: grid; gap: 16px; }
     .panel { padding: 18px; }
     .panel h2 { margin: 0; font-size: 16px; letter-spacing: -.02em; }
@@ -210,11 +234,24 @@
               <div class="metric"><span>Feels like</span><strong id="feels-like">—</strong></div>
               <div class="metric"><span>Humidity</span><strong id="humidity">—</strong></div>
               <div class="metric"><span>Wind</span><strong id="wind">—</strong></div>
-              <div class="metric"><span>UV index</span><strong id="current-uv">—</strong></div>
+              <div class="metric"><span>Today's max UV</span><strong id="current-uv">—</strong></div>
             </div>
           </article>
           <div class="section-head"><h2>7-day forecast</h2><label class="subtle" for="unit-select">Units <select id="unit-select" class="unit-select"><option value="celsius">°C</option><option value="fahrenheit">°F</option></select></label></div>
           <div id="forecast" class="forecast"></div>
+          <section class="panel charts-panel" aria-labelledby="charts-heading">
+            <div class="panel-heading"><h2 id="charts-heading">Forecast trends</h2><span aria-hidden="true">▥</span></div>
+            <div class="chart-grid">
+              <div class="chart-card temperature-chart"><h3 class="chart-title">Temperature range</h3><div class="chart-legend"><span><i class="legend-dot"></i>High</span><span><i class="legend-dot low"></i>Low</span></div><svg id="temperature-chart" class="chart-svg" role="img" aria-label="Seven-day high and low temperature chart"></svg></div>
+              <div class="chart-card small-chart"><h3 class="chart-title">Rainfall</h3><svg id="rain-chart" class="chart-svg" role="img" aria-label="Seven-day precipitation chart"></svg></div>
+              <div class="chart-card small-chart"><h3 class="chart-title">Maximum UV</h3><svg id="uv-chart" class="chart-svg" role="img" aria-label="Seven-day maximum UV index chart"></svg></div>
+            </div>
+          </section>
+          <section class="panel map-panel" aria-labelledby="map-heading">
+            <div class="panel-heading"><h2 id="map-heading">Location map</h2><a id="map-link" class="subtle" href="#" target="_blank" rel="noopener">Open larger map</a></div>
+            <iframe id="location-map" class="map-frame" title="Selected weather location map" loading="lazy" referrerpolicy="no-referrer"></iframe>
+            <p class="map-credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
+          </section>
           <section class="panel alerts-panel">
             <div class="panel-heading"><h2>Safety alerts</h2><span aria-hidden="true">⚠</span></div>
             <div id="alert-list" class="alert-list"></div>
@@ -414,6 +451,101 @@
       return descriptions[code] || ['Unspecified', '🌡']
     }
 
+    function chartElement(name, attributes = {}) {
+      const element = document.createElementNS('http://www.w3.org/2000/svg', name)
+      Object.entries(attributes).forEach(([key, value]) => element.setAttribute(key, String(value)))
+      return element
+    }
+
+    function chartLabel(date, index) {
+      if (index === 0) return 'Today'
+      return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' })
+    }
+
+    function drawTemperatureChart(weather) {
+      const svg = $('#temperature-chart')
+      svg.replaceChildren()
+      svg.setAttribute('viewBox', '0 0 600 190')
+      const highs = weather.daily.temperature_2m_max.map(Number)
+      const lows = weather.daily.temperature_2m_min.map(Number)
+      const values = [...highs, ...lows].filter(Number.isFinite)
+      if (!values.length) return
+      const min = Math.floor(Math.min(...values) - 2)
+      const max = Math.ceil(Math.max(...values) + 2)
+      const left = 34
+      const right = 584
+      const top = 12
+      const bottom = 158
+      const x = (index) => left + (right - left) * (index / Math.max(1, highs.length - 1))
+      const y = (value) => bottom - (value - min) / Math.max(1, max - min) * (bottom - top)
+
+      for (let step = 0; step <= 2; step += 1) {
+        const value = min + (max - min) * (step / 2)
+        const lineY = y(value)
+        svg.append(chartElement('line', { x1: left, x2: right, y1: lineY, y2: lineY, class: 'chart-gridline' }))
+        const label = chartElement('text', { x: 0, y: lineY + 4, class: 'chart-axis-label' })
+        label.textContent = `${Math.round(value)}°`
+        svg.append(label)
+      }
+
+      const addSeries = (series, lineClass, pointClass) => {
+        const points = series.map((value, index) => `${x(index)},${y(value)}`).join(' ')
+        svg.append(chartElement('polyline', { points, class: lineClass }))
+        series.forEach((value, index) => svg.append(chartElement('circle', { cx: x(index), cy: y(value), r: 3.5, class: pointClass })))
+      }
+      addSeries(highs, 'chart-line-high', 'chart-point-high')
+      addSeries(lows, 'chart-line-low', 'chart-point-low')
+      weather.daily.time.forEach((date, index) => {
+        const label = chartElement('text', { x: x(index), y: 180, 'text-anchor': 'middle', class: 'chart-axis-label' })
+        label.textContent = chartLabel(date, index)
+        svg.append(label)
+      })
+    }
+
+    function drawBarChart(selector, values, dates, barClass, unit, formatter = (value) => value) {
+      const svg = $(selector)
+      svg.replaceChildren()
+      svg.setAttribute('viewBox', '0 0 600 124')
+      const numericValues = values.map((value) => Number(value) || 0)
+      const max = Math.max(...numericValues, 1)
+      const left = 24
+      const right = 590
+      const top = 12
+      const bottom = 92
+      const slot = (right - left) / numericValues.length
+      numericValues.forEach((value, index) => {
+        const height = value / max * (bottom - top)
+        const width = Math.max(10, slot - 18)
+        const barX = left + slot * index + (slot - width) / 2
+        const barY = bottom - height
+        svg.append(chartElement('rect', { x: barX, y: barY, width, height, rx: 4, class: barClass }))
+        const valueLabel = chartElement('text', { x: barX + width / 2, y: Math.max(10, barY - 4), 'text-anchor': 'middle', class: 'chart-value-label' })
+        valueLabel.textContent = formatter(value)
+        svg.append(valueLabel)
+        const dateLabel = chartElement('text', { x: barX + width / 2, y: 112, 'text-anchor': 'middle', class: 'chart-axis-label' })
+        dateLabel.textContent = chartLabel(dates[index], index)
+        svg.append(dateLabel)
+      })
+      svg.append(chartElement('line', { x1: left, x2: right, y1: bottom, y2: bottom, class: 'chart-gridline' }))
+      const description = `${unit} chart: ${numericValues.map((value, index) => `${chartLabel(dates[index], index)} ${formatter(value)}`).join(', ')}`
+      svg.setAttribute('aria-label', description)
+    }
+
+    function renderCharts(weather) {
+      drawTemperatureChart(weather)
+      drawBarChart('#rain-chart', weather.daily.precipitation_sum, weather.daily.time, 'rain-bar', 'Rainfall', (value) => `${value.toFixed(1)}mm`)
+      drawBarChart('#uv-chart', weather.daily.uv_index_max, weather.daily.time, 'uv-bar', 'UV', (value) => `${Math.round(value)}`)
+    }
+
+    function renderMap(weather) {
+      const { lat, lon } = weather.coordinates
+      const delta = 0.08
+      const bbox = `${lon - delta},${lat - delta},${lon + delta},${lat + delta}`
+      const mapUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${encodeURIComponent(`${lat},${lon}`)}`
+      $('#location-map').src = mapUrl
+      $('#map-link').href = `https://www.openstreetmap.org/?mlat=${encodeURIComponent(lat)}&mlon=${encodeURIComponent(lon)}#map=12/${encodeURIComponent(lat)}/${encodeURIComponent(lon)}`
+    }
+
     function renderWeather(weather) {
       $('#current-place').textContent = weather.place
       $('#current-temp').textContent = toDisplayTemperature(weather.current.temperature_2m)
@@ -421,7 +553,10 @@
       $('#feels-like').textContent = toDisplayTemperature(weather.current.apparent_temperature)
       $('#humidity').textContent = `${weather.current.relative_humidity_2m}%`
       $('#wind').textContent = `${Math.round(weather.current.wind_speed_10m)} km/h`
-      $('#current-uv').textContent = weather.current.uv_index ?? '—'
+      const todayUv = weather.daily.uv_index_max?.[0]
+      $('#current-uv').textContent = todayUv ?? weather.current.uv_index ?? '—'
+      renderCharts(weather)
+      renderMap(weather)
       renderAlerts(weather)
       renderFarmAdvice(weather)
       renderActivitySuggestions(weather)
