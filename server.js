@@ -335,8 +335,9 @@ app.post('/api/weather', requireUser, asyncRoute(async (req, res) => {
     longitude: String(location.lon),
     timezone: 'auto',
     forecast_days: '7',
-    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,uv_index',
-    daily: 'temperature_2m_max,temperature_2m_min,weather_code,uv_index_max,precipitation_sum'
+    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,uv_index,surface_pressure,visibility,wind_direction_10m',
+    daily: 'temperature_2m_max,temperature_2m_min,weather_code,uv_index_max,precipitation_sum,sunrise,sunset,precipitation_probability_max,wind_speed_10m_max',
+    hourly: 'temperature_2m,precipitation_probability,weather_code,wind_speed_10m'
   })
   const [weather, air] = await Promise.all([
     fetchJson(`${openMeteoBase}?${params}`, 'Weather service'),
@@ -345,7 +346,8 @@ app.post('/api/weather', requireUser, asyncRoute(async (req, res) => {
       longitude: String(location.lon),
       timezone: 'auto',
       forecast_days: '7',
-      hourly: 'pm2_5'
+      current: 'pm2_5,pm10,us_aqi',
+      hourly: 'pm2_5,pm10,us_aqi'
     })}`, 'Air quality service').catch((error) => {
       if (error.status === 502) return null
       throw error
@@ -358,7 +360,7 @@ app.post('/api/weather', requireUser, asyncRoute(async (req, res) => {
     timezone: weather.timezone || 'UTC',
     current: weather.current,
     daily: weather.daily,
-    air: air ? { hourly: air.hourly || null } : null
+    air: air ? { current: air.current || null, hourly: air.hourly || null } : null
   }
   const transaction = db.transaction(() => {
     db.prepare(`
@@ -378,6 +380,22 @@ app.post('/api/weather', requireUser, asyncRoute(async (req, res) => {
   })
   transaction()
   res.json(forecast)
+}))
+
+app.get('/api/places/suggest', requireUser, asyncRoute(async (req, res) => {
+  const query = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : ''
+  if (query.length < 2) return res.json({ results: [] })
+  const params = new URLSearchParams({ name: query, count: '5', language: 'en', format: 'json' })
+  const data = await fetchJson(`https://geocoding-api.open-meteo.com/v1/search?${params}`, 'Place suggestions')
+  const results = (data.results || []).map((result) => ({
+    name: result.name,
+    admin1: result.admin1 || '',
+    country: result.country || '',
+    countryCode: result.country_code || '',
+    latitude: result.latitude,
+    longitude: result.longitude
+  }))
+  res.json({ results })
 }))
 
 function isRateLimitedChat(userId) {

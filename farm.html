@@ -41,10 +41,66 @@
     .notice { margin: 16px 0 0; color: var(--muted); font-size: 12px; }
     .sources { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 13px; }
     @media (max-width: 620px) { .search { flex-direction: column; } .metrics { grid-template-columns: repeat(2, 1fr); } .topbar { padding: 14px 16px; } }
+    body { background: radial-gradient(circle at 8% 0%, #eaf2ff 0, transparent 34%), linear-gradient(180deg, #f8fbff 0%, #f1f6fb 100%); }
+    .topbar { position: sticky; top: 0; z-index: 5; border-bottom-color: #dce6f5; background: rgba(255,255,255,.84); box-shadow: 0 8px 24px rgba(35,71,125,.07); backdrop-filter: blur(16px); }
+    .brand { color: #17345d; }
+    .brand-mark { box-shadow: 0 5px 12px rgba(53,105,232,.2); }
+    main { margin-top: 48px; }
+    h1 { color: #122b50; }
+    .intro { max-width: 570px; font-size: 16px; }
+    .search { padding: 6px; border: 1px solid #dce6f5; border-radius: 15px; background: rgba(255,255,255,.82); box-shadow: 0 10px 26px rgba(35,71,125,.07); }
+    .search input { border: 0; background: transparent; }
+    .search input:focus { outline: none; box-shadow: none; }
+    .search .primary { border-radius: 10px; }
+    .panel { border-color: #dfe7f3; box-shadow: 0 12px 28px rgba(35,71,125,.06); }
+    .panel:first-of-type { background: linear-gradient(135deg, #fff, #f2f7ff); }
+    #farm-view.weather-clear { --farm-hero: linear-gradient(135deg, #f6d98c, #dbeaff); }
+    #farm-view.weather-rain { --farm-hero: linear-gradient(135deg, #b9d5e9, #e8f1f8); }
+    #farm-view.weather-storm { --farm-hero: linear-gradient(135deg, #6d5d88, #d6c6e7); }
+    #farm-view > .panel:first-child { background: var(--farm-hero, linear-gradient(135deg, #fff, #f2f7ff)); }
+    #farm-view { position: relative; }
+    #farm-view > * { position: relative; z-index: 1; }
+    #farm-view.weather-rain::before { position: absolute; inset: 0; z-index: 0; pointer-events: none; background: repeating-linear-gradient(105deg, transparent 0 28px, rgba(91,145,184,.08) 29px 31px, transparent 32px 58px); animation: farmRain 2.2s linear infinite; content: ''; }
+    #farm-view.weather-storm::before { position: absolute; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(circle at 85% 4%, rgba(116,86,155,.18), transparent 28%); animation: farmPulse 3s ease-in-out infinite; content: ''; }
+    @keyframes farmRain { to { transform: translate3d(-35px, 42px, 0); } }
+    @keyframes farmPulse { 50% { opacity: .45; } }
+    .metric { border-color: #e1e8f4; background: rgba(255,255,255,.8); }
+    .advice li { border: 1px solid #e0eee4; box-shadow: 0 4px 12px rgba(40,100,62,.04); }
+    .sources a { padding: 8px 11px; border-radius: 9px; background: #f1f5ff; text-decoration: none; }
+    @media (max-width: 620px) { main { margin-top: 30px; } }
+    .farm-tools { display: grid; grid-template-columns: 1.1fr .9fr; gap: 16px; }
+    .crop-pills { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 15px; }
+    .crop-pill { border: 1px solid #d6e2f6; border-radius: 999px; padding: 8px 11px; color: #365fc2; background: #f5f8ff; cursor: pointer; font-size: 12px; }
+    .crop-pill.active, .crop-pill:hover { color: #fff; background: var(--blue); }
+    .crop-pill:focus-visible, .theme-toggle:focus-visible { outline: 3px solid #87a9f5; outline-offset: 2px; }
+    .crop-summary { margin: 15px 0 0; color: #43546b; font-size: 13px; line-height: 1.55; }
+    .risk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+    .risk-card { padding: 11px; border-radius: 11px; background: #f6f8fc; }
+    .risk-card span { display: block; color: var(--muted); font-size: 11px; }
+    .risk-card strong { display: block; margin-top: 4px; color: #315740; font-size: 14px; }
+    .field-window { display: flex; gap: 8px; overflow-x: auto; margin-top: 15px; padding-bottom: 7px; }
+    .window-hour { flex: 0 0 76px; padding: 10px 8px; border-radius: 11px; text-align: center; font-size: 11px; }
+    .window-hour strong, .window-hour span { display: block; }
+    .window-hour strong { margin-bottom: 5px; font-size: 13px; }
+    .window-hour.ideal { color: #216646; background: #e6f6ec; }
+    .window-hour.caution { color: #806319; background: #fff4d9; }
+    .window-hour.avoid { color: #933832; background: #ffe7e5; }
+    .et-gauge { height: 15px; margin: 18px 0 8px; overflow: hidden; border-radius: 999px; background: #e8edf5; }
+    .et-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #71c58c, #f2bb52, #e4786e); transition: width .4s ease; }
+    .et-value { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .et-value strong { color: var(--ink); font-size: 28px; }
+    .et-value span { color: var(--muted); font-size: 12px; }
+    .theme-toggle { padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: #f5f8ff; cursor: pointer; }
+    [data-theme="dark"] { color-scheme: dark; --ink: #e5edf9; --muted: #9aaac2; --line: #2d3b53; --surface: #172235; --blue: #6c94ef; }
+    [data-theme="dark"] body { background: radial-gradient(circle at 8% 0%, #1d3154 0, transparent 32%), linear-gradient(180deg, #0f192a, #0b1321); }
+    [data-theme="dark"] .topbar, [data-theme="dark"] .panel, [data-theme="dark"] .metric, [data-theme="dark"] input { background: rgba(23,34,53,.9); border-color: #2d3b53; }
+    [data-theme="dark"] .risk-card { background: #1b2a42; }
+    @media (max-width: 700px) { .farm-tools { grid-template-columns: 1fr; } }
+    @media (max-width: 620px) { .risk-grid { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
-  <header class="topbar"><div class="brand"><span class="brand-mark">☀</span> Skycast · Farm advice</div><a class="back" href="/">← Weather dashboard</a></header>
+  <header class="topbar"><div class="brand"><span class="brand-mark">☀</span> Skycast · Farm advice</div><div><button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode">◐</button> <a class="back" href="/">← Weather dashboard</a></div></header>
   <main>
     <h1>Plan farm work<br />around the weather.</h1>
     <p class="intro">India-focused irrigation, rain, wind, and outdoor-work guidance for your selected location.</p>
@@ -52,12 +108,19 @@
     <p id="status" class="status" role="status" aria-live="polite"></p>
     <section id="farm-view" class="hidden">
       <section class="panel"><div class="panel-heading"><h2>Conditions for <span id="place"></span></h2><span id="updated" class="location"></span></div><div class="metrics"><div class="metric"><span>Rain today</span><strong id="rain-today">—</strong></div><div class="metric"><span>Rain in 3 days</span><strong id="rain-three">—</strong></div><div class="metric"><span>Temperature</span><strong id="temperature">—</strong></div><div class="metric"><span>Wind</span><strong id="wind">—</strong></div></div></section>
+      <section class="farm-tools">
+        <section class="panel"><div class="panel-heading"><h2>Crop-stage planner</h2><span>🌾</span></div><div id="crop-pills" class="crop-pills" role="listbox" aria-label="Select crop"></div><p id="crop-summary" class="crop-summary">Select a crop to tailor irrigation and field-risk guidance.</p><div id="risk-grid" class="risk-grid"></div></section>
+        <section class="panel"><div class="panel-heading"><h2>Water balance</h2><span>💧</span></div><div class="et-value"><strong id="et-value">—</strong><span>estimated water loss today</span></div><div class="et-gauge" aria-label="Estimated evapotranspiration gauge"><div id="et-fill" class="et-fill" style="width: 0%"></div></div><p id="irrigation-volume" class="notice">Recommended irrigation volume will appear here.</p></section>
+      </section>
+      <section class="panel"><div class="panel-heading"><h2>24-hour field-work windows</h2><span>🕒</span></div><p class="notice">Spraying and harvesting windows use forecast wind and rain probability. Always follow product labels and local advisories.</p><div id="field-window" class="field-window" tabindex="0" aria-label="Hourly field work windows"></div></section>
       <section class="panel"><div class="panel-heading"><h2>Irrigation and field-work advice</h2><span>🌱</span></div><ul id="advice" class="advice"></ul><p class="notice">This is weather-based guidance, not crop-specific agronomic advice. Consider soil moisture, crop stage, drainage, and local agricultural recommendations.</p></section>
       <section class="panel"><div class="panel-heading"><h2>Official India sources</h2><span>✓</span></div><div class="sources"><a href="https://mausam.imd.gov.in/" target="_blank" rel="noopener">IMD weather warnings</a><a href="https://agromet.imd.gov.in/" target="_blank" rel="noopener">IMD agromet advisories</a><a href="https://riseq.seismo.gov.in/" target="_blank" rel="noopener">NCS earthquakes</a><a href="https://tsunami.incois.gov.in/" target="_blank" rel="noopener">INCOIS tsunami status</a></div></section>
     </section>
   </main>
   <script>
     const $ = (selector) => document.querySelector(selector)
+    const crops = ['Wheat', 'Rice / Paddy', 'Mustard', 'Cotton', 'Sugarcane', 'Vegetables']
+    const farmState = { crop: 'Wheat', weather: null }
     const api = async (path, options = {}) => {
       const response = await fetch(path, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } })
       const data = await response.json().catch(() => ({}))
@@ -65,6 +128,27 @@
       return data
     }
     function setStatus(message, error = false) { $('#status').textContent = message; $('#status').classList.toggle('error', error) }
+    function applyTheme(theme) {
+      document.documentElement.dataset.theme = theme
+      const button = $('#theme-toggle')
+      button.textContent = theme === 'dark' ? '☀' : '◐'
+      button.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode')
+      localStorage.setItem('skycast-theme', theme)
+    }
+    applyTheme(localStorage.getItem('skycast-theme') || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
+    $('#theme-toggle').addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'))
+    function renderCropPills() {
+      const host = $('#crop-pills')
+      host.replaceChildren()
+      crops.forEach((crop) => {
+        const button = document.createElement('button')
+        button.type = 'button'; button.className = `crop-pill ${farmState.crop === crop ? 'active' : ''}`
+        button.setAttribute('role', 'option'); button.setAttribute('aria-selected', String(farmState.crop === crop)); button.textContent = crop
+        button.addEventListener('click', () => { farmState.crop = crop; renderCropPills(); if (farmState.weather) renderCropPlanner(farmState.weather) })
+        host.append(button)
+      })
+    }
+    renderCropPills()
     function renderAdvice(weather) {
       const todayRain = Number(weather.daily.precipitation_sum?.[0] || 0)
       const threeDayRain = weather.daily.precipitation_sum.slice(0, 3).reduce((sum, value) => sum + Number(value || 0), 0)
@@ -82,18 +166,74 @@
       const list = $('#advice'); list.replaceChildren()
       items.forEach(([level, text]) => { const item = document.createElement('li'); item.className = level; item.textContent = text; list.append(item) })
     }
+    function renderCropPlanner(weather) {
+      const temperature = Number(weather.current.temperature_2m)
+      const humidity = Number(weather.current.relative_humidity_2m)
+      const rain3 = weather.daily.precipitation_sum.slice(0, 3).reduce((sum, value) => sum + Number(value || 0), 0)
+      const crop = farmState.crop
+      const cropNotes = {
+        Wheat: 'Keep the root zone evenly moist during grain filling; avoid excess irrigation before rain.',
+        'Rice / Paddy': 'Maintain shallow standing water where appropriate and check bunds after heavy rain.',
+        Mustard: 'Avoid waterlogging and monitor flowering fields for rapid changes in moisture.',
+        Cotton: 'Prioritize root-zone checks during heat and avoid spraying in high wind.',
+        Sugarcane: 'Check deep soil moisture and plan irrigation in advance of sustained hot weather.',
+        Vegetables: 'Use frequent, lighter irrigation cycles and protect tender foliage from strong rain.'
+      }
+      const heat = temperature >= 35 ? 'High heat' : temperature >= 30 ? 'Watch heat' : 'Low heat risk'
+      const water = rain3 >= 30 ? 'Rain may cover demand' : temperature >= 32 ? 'Higher demand' : 'Moderate demand'
+      const pest = humidity >= 80 && rain3 >= 10 ? 'Higher fungal risk' : humidity >= 70 ? 'Monitor closely' : 'Lower fungal risk'
+      $('#crop-summary').textContent = `${crop}: ${cropNotes[crop]}`
+      const entries = [['Heat stress', heat], ['Water need', water], ['Pest / fungal risk', pest]]
+      const host = $('#risk-grid'); host.replaceChildren()
+      entries.forEach(([label, value]) => { const card = document.createElement('div'); card.className = 'risk-card'; card.innerHTML = `<span>${label}</span><strong>${value}</strong>`; host.append(card) })
+    }
+    function renderFieldWindows(weather) {
+      const host = $('#field-window'); host.replaceChildren()
+      if (!weather.hourly?.time) return
+      const current = weather.current.time || ''
+      const start = Math.max(0, weather.hourly.time.findIndex((time) => time === current))
+      for (let offset = 0; offset < 24 && start + offset < weather.hourly.time.length; offset += 1) {
+        const index = start + offset
+        const wind = Number(weather.hourly.wind_speed_10m?.[index] || 0)
+        const rain = Number(weather.hourly.precipitation_probability?.[index] || 0)
+        const status = wind <= 15 && rain <= 20 ? 'ideal' : wind >= 25 || rain >= 60 ? 'avoid' : 'caution'
+        const card = document.createElement('div'); card.className = `window-hour ${status}`
+        const time = new Date(weather.hourly.time[index]).toLocaleTimeString(undefined, { hour: 'numeric' })
+        card.innerHTML = `<strong>${time}</strong><span>${status[0].toUpperCase() + status.slice(1)}</span><span>${Math.round(wind)} km/h · ${Math.round(rain)}% rain</span>`
+        host.append(card)
+      }
+    }
+    function renderWaterBalance(weather) {
+      const temp = Number(weather.current.temperature_2m)
+      const humidity = Number(weather.current.relative_humidity_2m)
+      const wind = Number(weather.current.wind_speed_10m)
+      const rain = Number(weather.daily.precipitation_sum?.[0] || 0)
+      const et = Math.max(.8, Math.min(9, 2.2 + Math.max(0, temp - 20) * .16 + wind * .025 - humidity * .012))
+      const irrigation = Math.max(0, et - Math.min(rain, et) * .7)
+      $('#et-value').textContent = `${et.toFixed(1)} mm`
+      $('#et-fill').style.width = `${Math.min(100, et / 9 * 100)}%`
+      $('#irrigation-volume').textContent = `Estimated irrigation need: ${irrigation.toFixed(1)} mm/day after accounting for forecast rain. Validate with soil moisture before applying water.`
+    }
+    function applyFarmWeatherTheme(weather) {
+      const code = Number(weather.current.weather_code)
+      const view = $('#farm-view')
+      view.classList.remove('weather-clear', 'weather-rain', 'weather-storm')
+      view.classList.add([95, 96, 99].includes(code) ? 'weather-storm' : [51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code) ? 'weather-rain' : 'weather-clear')
+    }
     async function loadAdvice(place) {
       setStatus('Loading farm advice…')
       try {
         const profile = await api('/api/me')
         const weather = await api('/api/weather', { method: 'POST', body: JSON.stringify({ place }) })
+        farmState.weather = weather
+        applyFarmWeatherTheme(weather)
         $('#place').textContent = weather.place
         $('#updated').textContent = weather.timezone.replaceAll('_', ' ')
         $('#rain-today').textContent = `${Math.round(weather.daily.precipitation_sum?.[0] || 0)} mm`
         $('#rain-three').textContent = `${Math.round(weather.daily.precipitation_sum.slice(0, 3).reduce((sum, value) => sum + Number(value || 0), 0))} mm`
         $('#temperature').textContent = `${Math.round(weather.current.temperature_2m)}°${profile.preferences.unit === 'fahrenheit' ? 'F' : 'C'}`
         $('#wind').textContent = `${Math.round(weather.current.wind_speed_10m)} km/h`
-        renderAdvice(weather); $('#farm-view').classList.remove('hidden'); setStatus('Advice updated.')
+        renderAdvice(weather); renderCropPlanner(weather); renderFieldWindows(weather); renderWaterBalance(weather); $('#farm-view').classList.remove('hidden'); setStatus('Advice updated.')
       } catch (error) { setStatus(error.message, true) }
     }
     api('/api/me').catch(() => { window.location.href = '/' })
